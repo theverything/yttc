@@ -1,6 +1,6 @@
 {
   "name": "YTTC",
-  "version": "0.1.1",
+  "version": "0.0.1",
   "manifest_version": 3,
   "description": "YouTube Twitch Chat",
   "icons": {
@@ -13,7 +13,7 @@
   },
   "permissions": ["storage", "activeTab", "scripting"],
   "background": {
-    "service_worker": "dist/background/background.js"
+    "service_worker": "background.js"
   },
-  "options_page": "dist/options/index.html"
+  "options_page": "options/index.html"
 }

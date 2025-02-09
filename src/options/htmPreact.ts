@@ -1,4 +1,4 @@
-import type { Component, render, createContext } from "preact";
+import type { Component, render, createContext, h } from "preact";
 import type {
 	useCallback,
 	useContext,
@@ -14,7 +14,7 @@ import type {
 } from "preact/hooks";
 import type { html } from "htm/preact";
 
-export interface HTMPreact {
+export type HTMPreact = {
 	Component: Component;
 	render: typeof render;
 	createContext: typeof createContext;
@@ -30,4 +30,5 @@ export interface HTMPreact {
 	useRef: typeof useRef;
 	useState: typeof useState;
 	html: typeof html;
-}
+	h: typeof h;
+};

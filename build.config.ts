@@ -8,9 +8,9 @@ export default defineBuildConfig({
 			format: "cjs",
 			esbuild: {
 				minify: true,
-				// jsx: "transform",
-				// jsxFactory: "h",
-				// jsxFragment: "Fragment",
+				jsx: "transform",
+				jsxFactory: "h",
+				jsxFragment: "Fragment",
 			},
 		},
 	],

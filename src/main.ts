@@ -1,3 +1,8 @@
+function validateUsername(username: string): boolean {
+	// Validate username format (alphanumeric + underscores + hyphens, 3-25 chars)
+	return /^[a-z0-9_\-]{3,25}$/.test(username);
+}
+
 function getYoutubeUserName() {
 	const anchor: HTMLAnchorElement | null = document.querySelector(
 		"ytd-video-owner-renderer a.yt-simple-endpoint.style-scope.yt-formatted-string",
@@ -5,8 +10,7 @@ function getYoutubeUserName() {
 
 	if (anchor) {
 		const username = anchor.href.replace("https://www.youtube.com/@", "").toLowerCase();
-		// Validate username format (alphanumeric + underscores + hyphens, 3-25 chars)
-		if (/^[a-z0-9_\-]{3,25}$/.test(username)) {
+		if (validateUsername(username)) {
 			return username;
 		}
 	}
@@ -42,7 +46,7 @@ async function getTwitchUserName(youtubeUserName: string): Promise<string> {
 				const channels = JSON.parse(result.channels ?? "{}");
 				const twitchUsername = channels[youtubeUserName] as string;
 				// Validate Twitch username
-				if (twitchUsername && /^[a-z0-9_\-]{3,25}$/i.test(twitchUsername)) {
+				if (twitchUsername && validateUsername(twitchUsername)) {
 					resolve(twitchUsername);
 				} else {
 					resolve("");

@@ -4,7 +4,11 @@ function getYoutubeUserName() {
 	);
 
 	if (anchor) {
-		return anchor.href.replace("https://www.youtube.com/@", "").toLowerCase();
+		const username = anchor.href.replace("https://www.youtube.com/@", "").toLowerCase();
+		// Validate username format (alphanumeric + underscores + hyphens, 3-25 chars)
+		if (/^[a-z0-9_\-]{3,25}$/.test(username)) {
+			return username;
+		}
 	}
 
 	return null;
@@ -32,10 +36,21 @@ function renderTwitchChat(username: string) {
 }
 
 async function getTwitchUserName(youtubeUserName: string): Promise<string> {
-	return new Promise((resolve) => {
+	return new Promise((resolve, reject) => {
 		chrome.storage.sync.get(["channels"], (result) => {
-			const channels = JSON.parse(result.channels ?? "{}");
-			resolve(channels[youtubeUserName] as string);
+			try {
+				const channels = JSON.parse(result.channels ?? "{}");
+				const twitchUsername = channels[youtubeUserName] as string;
+				// Validate Twitch username
+				if (twitchUsername && /^[a-z0-9_\-]{3,25}$/i.test(twitchUsername)) {
+					resolve(twitchUsername);
+				} else {
+					resolve("");
+				}
+			} catch (error) {
+				console.error("Error parsing Twitch username from storage:", error);
+				resolve("");
+			}
 		});
 	});
 }

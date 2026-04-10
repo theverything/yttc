@@ -2,20 +2,28 @@
   "name": "yttc",
   "version": "0.0.1",
   "description": "",
-  "scripts": {
-    "check": "tsc && biome check ./src",
-    "build": "unbuild"
-  },
   "keywords": [],
-  "author": "",
   "license": "ISC",
-  "packageManager": "pnpm@9.14.4+sha512.c8180b3fbe4e4bca02c94234717896b5529740a6cbadf19fa78254270403ea2f27d4e1d46a08a0f56c89b63dc8ebfd3ee53326da720273794e6200fcf0d184ab",
+  "author": "",
+  "scripts": {
+    "check": "tsgo && pnpm lint:fix && pnpm fmt:check",
+    "build": "unbuild",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "fmt": "oxfmt",
+    "fmt:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "@typescript/native-preview": "7.0.0-dev.20260410.1"
+  },
   "devDependencies": {
-    "@biomejs/biome": "^1.9.4",
     "@types/chrome": "^0.0.301",
     "htm": "^3.1.1",
+    "oxfmt": "^0.44.0",
+    "oxlint": "^1.59.0",
     "preact": "^10.25.4",
     "typescript": "^5.7.3",
     "unbuild": "^3.3.1"
-  }
+  },
+  "packageManager": "pnpm@9.14.4+sha512.c8180b3fbe4e4bca02c94234717896b5529740a6cbadf19fa78254270403ea2f27d4e1d46a08a0f56c89b63dc8ebfd3ee53326da720273794e6200fcf0d184ab"
 }

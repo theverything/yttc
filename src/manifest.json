@@ -9,11 +9,9 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "YTTC"
+    "default_title": "YTTC",
+    "default_popup": "popup/index.html"
   },
   "permissions": ["storage", "activeTab", "scripting"],
-  "background": {
-    "service_worker": "background.js"
-  },
   "options_page": "options/index.html"
 }

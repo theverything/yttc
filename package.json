@@ -15,7 +15,7 @@
     "prepare": "vp config"
   },
   "devDependencies": {
-    "@types/chrome": "^0.0.301",
+    "@types/chrome": "^0.3.9",
     "htm": "^3.1.1",
     "preact": "^10.25.4",
     "typescript": "^7.0.2",

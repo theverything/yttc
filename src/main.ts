@@ -41,7 +41,7 @@ function renderTwitchChat(username: string) {
 
 async function getTwitchUserName(youtubeUserName: string): Promise<string> {
   return new Promise((resolve) => {
-    chrome.storage.sync.get(["channels"], (result) => {
+    chrome.storage.sync.get<{ channels?: string }>(["channels"], (result) => {
       try {
         const channels = JSON.parse(result.channels ?? "{}");
         const twitchUsername = channels[youtubeUserName] as string;

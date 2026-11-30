@@ -53,7 +53,7 @@ async function saveMapping(ytUsername: string, twUsername: string): Promise<void
 async function main() {
   const optionsLink = document.getElementById("options-link")!;
   optionsLink.addEventListener("click", () => {
-    chrome.runtime.openOptionsPage();
+    void chrome.runtime.openOptionsPage();
     window.close();
   });
 
@@ -121,4 +121,4 @@ async function main() {
   });
 }
 
-main();
+void main();

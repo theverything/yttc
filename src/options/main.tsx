@@ -42,7 +42,7 @@ function useStorage() {
   }, [update]);
 
   useEffect(() => {
-    storageGet(null).then((s) => {
+    void storageGet(null).then((s) => {
       update(s);
       chrome.storage.sync.onChanged.addListener(updater);
     });
@@ -115,7 +115,7 @@ function App() {
 
       channels[yt] = tw;
 
-      update({
+      void update({
         ...storage,
         channels: JSON.stringify(channels),
       });
@@ -128,7 +128,7 @@ function App() {
 
       delete channels[yt];
 
-      update({ ...storage, channels: JSON.stringify(channels) });
+      void update({ ...storage, channels: JSON.stringify(channels) });
     },
     [storage, update],
   );

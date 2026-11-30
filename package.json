@@ -7,11 +7,12 @@
   "author": "",
   "scripts": {
     "check": "tsgo && pnpm lint:fix && pnpm fmt:check",
-    "build": "unbuild",
-    "lint": "oxlint",
-    "lint:fix": "oxlint --fix",
-    "fmt": "oxfmt",
-    "fmt:check": "oxfmt --check"
+    "build": "vp pack",
+    "lint": "vp lint",
+    "lint:fix": "vp lint --fix",
+    "fmt": "vp fmt",
+    "fmt:check": "vp fmt --check",
+    "prepare": "vp config"
   },
   "dependencies": {
     "@typescript/native-preview": "7.0.0-dev.20260410.1"
@@ -19,11 +20,22 @@
   "devDependencies": {
     "@types/chrome": "^0.0.301",
     "htm": "^3.1.1",
-    "oxfmt": "^0.44.0",
-    "oxlint": "^1.59.0",
     "preact": "^10.25.4",
     "typescript": "^5.7.3",
-    "unbuild": "^3.3.1"
+    "vite-plus": "catalog:"
   },
-  "packageManager": "pnpm@9.14.4+sha512.c8180b3fbe4e4bca02c94234717896b5529740a6cbadf19fa78254270403ea2f27d4e1d46a08a0f56c89b63dc8ebfd3ee53326da720273794e6200fcf0d184ab"
+  "packageManager": "pnpm@9.14.4+sha512.c8180b3fbe4e4bca02c94234717896b5529740a6cbadf19fa78254270403ea2f27d4e1d46a08a0f56c89b63dc8ebfd3ee53326da720273794e6200fcf0d184ab",
+  "pnpm": {
+    "overrides": {
+      "vite@*": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "peerDependencyRules": {
+      "allowAny": [
+        "vite"
+      ],
+      "allowedVersions": {
+        "vite": "*"
+      }
+    }
+  }
 }

@@ -1,5 +1,6 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { Channels } from "../shared/channels";
 import { isValidUsername, normalizeUsername } from "../shared/username";
 import { useChannels } from "../ui/useChannels";
 
@@ -10,8 +11,12 @@ type SaveFn = (yt: string, tw: string, previousYt?: string) => Promise<void>;
 
 type Validated = { ok: true; yt: string; tw: string } | { ok: false; error: string };
 
+function normalizeHandle(youtube: string): string {
+  return normalizeUsername(youtube.replace(/^@/, ""));
+}
+
 function validateMapping(youtube: string, twitch: string): Validated {
-  const yt = normalizeUsername(youtube.replace(/^@/, ""));
+  const yt = normalizeHandle(youtube);
   const tw = normalizeUsername(twitch);
   if (!isValidUsername(yt)) {
     return { ok: false, error: "Invalid YouTube handle (3-25 chars, a-z 0-9 _ -)" };
@@ -22,11 +27,21 @@ function validateMapping(youtube: string, twitch: string): Validated {
   return { ok: true, yt, tw };
 }
 
-/** Form for adding a new mapping. Calls `onAdded` with the saved YouTube handle. */
-function AddMappingForm(props: { save: SaveFn; onAdded: (yt: string) => void }) {
+/**
+ * Form for adding a new mapping. Warns (and labels the button "Replace") when
+ * the handle is already saved. Calls `onAdded` with the saved YouTube handle.
+ */
+function AddMappingForm(props: {
+  channels: Channels;
+  save: SaveFn;
+  onAdded: (yt: string) => void;
+}) {
   const [youtube, setYoutube] = useState("");
   const [twitch, setTwitch] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  const handle = normalizeHandle(youtube);
+  const existing = handle ? props.channels[handle] : undefined;
 
   async function onSubmit(event: SubmitEvent) {
     event.preventDefault();
@@ -36,7 +51,8 @@ function AddMappingForm(props: { save: SaveFn; onAdded: (yt: string) => void }) 
       return;
     }
     setError(null);
-    await props.save(result.yt, result.tw);
+    // An identical mapping is already saved: just point at it.
+    if (props.channels[result.yt] !== result.tw) await props.save(result.yt, result.tw);
     setYoutube("");
     setTwitch("");
     props.onAdded(result.yt);
@@ -63,13 +79,22 @@ function AddMappingForm(props: { save: SaveFn; onAdded: (yt: string) => void }) 
         onInput={(e) => setTwitch(e.currentTarget.value)}
       />
       <button type="submit" class="btn btn-primary">
-        Add
+        {existing === undefined ? "Add" : "Replace"}
       </button>
       <span />
-      {error && (
+      {error ? (
         <p class="status status-error" role="alert">
           {error}
         </p>
+      ) : (
+        existing !== undefined && (
+          <p class="status status-warning" role="status">
+            @{handle} is already mapped to <strong>{existing}</strong>.{" "}
+            {normalizeUsername(twitch) === existing
+              ? "Adding it again changes nothing."
+              : "Replacing it will overwrite that mapping."}
+          </p>
+        )
       )}
     </form>
   );
@@ -164,6 +189,7 @@ function Options() {
         <h2>Add a mapping</h2>
         <ColumnHeadings />
         <AddMappingForm
+          channels={channels ?? {}}
           save={save}
           onAdded={(yt) => {
             // Clear first so adding the same handle again restarts the animation.

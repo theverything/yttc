@@ -11,6 +11,7 @@
   --primary-darker: #3634d2;
   --primary-tint: #f1f1fc;
   --highlight: #fff3b0;
+  --warning: #9a5b00;
   --success: #32b643;
   --success-dark: #2faa3f;
   --error: #e85600;
@@ -177,6 +178,10 @@ label {
 
 .status-error {
   color: var(--error);
+}
+
+.status-warning {
+  color: var(--warning);
 }
 
 /* Popup */

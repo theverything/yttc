@@ -3,3 +3,10 @@ catalog:
   vite-plus: 1.8.0
 packages:
   - .
+overrides:
+  vite@*: npm:@voidzero-dev/vite-plus-core@8.3.8001
+peerDependencyRules:
+  allowAny:
+    - vite
+  allowedVersions:
+    vite: "*"

@@ -1,47 +1,112 @@
 import { render } from "preact";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { isValidUsername, normalizeUsername } from "../shared/username";
 import { useChannels } from "../ui/useChannels";
 
+/** How long a newly added mapping stays highlighted (matches the CSS animation). */
+const HIGHLIGHT_MS = 2500;
+
 type SaveFn = (yt: string, tw: string, previousYt?: string) => Promise<void>;
 
-function MappingRow(props: {
-  youtube?: string;
-  twitch?: string;
-  save: SaveFn;
-  remove?: (yt: string) => Promise<void>;
-}) {
-  const { youtube: original, remove } = props;
-  const isNew = original === undefined;
-  const [youtube, setYoutube] = useState(original ?? "");
-  const [twitch, setTwitch] = useState(props.twitch ?? "");
+type Validated = { ok: true; yt: string; tw: string } | { ok: false; error: string };
+
+function validateMapping(youtube: string, twitch: string): Validated {
+  const yt = normalizeUsername(youtube.replace(/^@/, ""));
+  const tw = normalizeUsername(twitch);
+  if (!isValidUsername(yt)) {
+    return { ok: false, error: "Invalid YouTube handle (3-25 chars, a-z 0-9 _ -)" };
+  }
+  if (!isValidUsername(tw)) {
+    return { ok: false, error: "Invalid Twitch username (3-25 chars, a-z 0-9 _ -)" };
+  }
+  return { ok: true, yt, tw };
+}
+
+/** Form for adding a new mapping. Calls `onAdded` with the saved YouTube handle. */
+function AddMappingForm(props: { save: SaveFn; onAdded: (yt: string) => void }) {
+  const [youtube, setYoutube] = useState("");
+  const [twitch, setTwitch] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  async function onSave() {
-    const yt = normalizeUsername(youtube.replace(/^@/, ""));
-    const tw = normalizeUsername(twitch);
-    if (!isValidUsername(yt)) {
-      setError("Invalid YouTube handle (3-25 chars, a-z 0-9 _ -)");
-      return;
-    }
-    if (!isValidUsername(tw)) {
-      setError("Invalid Twitch username (3-25 chars, a-z 0-9 _ -)");
+  async function onSubmit(event: SubmitEvent) {
+    event.preventDefault();
+    const result = validateMapping(youtube, twitch);
+    if (!result.ok) {
+      setError(result.error);
       return;
     }
     setError(null);
-    await props.save(yt, tw, original);
-    if (isNew) {
-      setYoutube("");
-      setTwitch("");
-    }
+    await props.save(result.yt, result.tw);
+    setYoutube("");
+    setTwitch("");
+    props.onAdded(result.yt);
   }
 
   return (
-    <div class="row">
+    <form class="row" onSubmit={(e) => void onSubmit(e)}>
       <input
         type="text"
         class="form-input"
-        placeholder={isNew ? "youtube handle" : undefined}
+        placeholder="youtube handle"
+        aria-label="New YouTube handle"
+        aria-invalid={error !== null}
+        value={youtube}
+        onInput={(e) => setYoutube(e.currentTarget.value)}
+      />
+      <input
+        type="text"
+        class="form-input"
+        placeholder="twitch username"
+        aria-label="New Twitch username"
+        aria-invalid={error !== null}
+        value={twitch}
+        onInput={(e) => setTwitch(e.currentTarget.value)}
+      />
+      <button type="submit" class="btn btn-primary">
+        Add
+      </button>
+      <span />
+      {error && (
+        <p class="status status-error" role="alert">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Editable row for a saved mapping. */
+function MappingRow(props: {
+  youtube: string;
+  twitch: string;
+  highlighted: boolean;
+  save: SaveFn;
+  remove: (yt: string) => Promise<void>;
+}) {
+  const [youtube, setYoutube] = useState(props.youtube);
+  const [twitch, setTwitch] = useState(props.twitch);
+  const [error, setError] = useState<string | null>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (props.highlighted) rowRef.current?.scrollIntoView({ block: "nearest" });
+  }, [props.highlighted]);
+
+  async function onSave() {
+    const result = validateMapping(youtube, twitch);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setError(null);
+    await props.save(result.yt, result.tw, props.youtube);
+  }
+
+  return (
+    <div ref={rowRef} class={props.highlighted ? "row row-highlight" : "row"}>
+      <input
+        type="text"
+        class="form-input"
         aria-label="YouTube handle"
         aria-invalid={error !== null}
         value={youtube}
@@ -50,22 +115,17 @@ function MappingRow(props: {
       <input
         type="text"
         class="form-input"
-        placeholder={isNew ? "twitch username" : undefined}
         aria-label="Twitch username"
         aria-invalid={error !== null}
         value={twitch}
         onInput={(e) => setTwitch(e.currentTarget.value)}
       />
       <button type="button" class="btn btn-success" onClick={() => void onSave()}>
-        {isNew ? "Add" : "Save"}
+        Save
       </button>
-      {remove && original !== undefined ? (
-        <button type="button" class="btn btn-error" onClick={() => void remove(original)}>
-          Remove
-        </button>
-      ) : (
-        <span />
-      )}
+      <button type="button" class="btn btn-error" onClick={() => void props.remove(props.youtube)}>
+        Remove
+      </button>
       {error && (
         <p class="status status-error" role="alert">
           {error}
@@ -75,34 +135,66 @@ function MappingRow(props: {
   );
 }
 
+function ColumnHeadings() {
+  return (
+    <div class="row row-headings">
+      <span>YouTube handle</span>
+      <span>Twitch username</span>
+    </div>
+  );
+}
+
 function Options() {
   const { channels, save, remove } = useChannels();
+  const [highlighted, setHighlighted] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (highlighted === null) return;
+    const timer = setTimeout(() => setHighlighted(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlighted]);
+
+  const saved = channels ? Object.entries(channels).sort(([a], [b]) => a.localeCompare(b)) : [];
 
   return (
     <main class="options">
       <h1>Channel Map</h1>
-      <div class="row">
-        <h2>YouTube Handle</h2>
-        <h2>Twitch Username</h2>
-      </div>
-      {channels === null ? (
-        <p class="message">Loading...</p>
-      ) : (
-        <>
-          {Object.entries(channels)
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([yt, tw]) => (
+
+      <section>
+        <h2>Add a mapping</h2>
+        <ColumnHeadings />
+        <AddMappingForm
+          save={save}
+          onAdded={(yt) => {
+            // Clear first so adding the same handle again restarts the animation.
+            setHighlighted(null);
+            requestAnimationFrame(() => setHighlighted(yt));
+          }}
+        />
+      </section>
+
+      <section>
+        <h2>Saved mappings</h2>
+        {channels === null ? (
+          <p class="message">Loading...</p>
+        ) : saved.length === 0 ? (
+          <p class="message">No saved mappings yet.</p>
+        ) : (
+          <>
+            <ColumnHeadings />
+            {saved.map(([yt, tw]) => (
               <MappingRow
                 key={`${yt}:${tw}`}
                 youtube={yt}
                 twitch={tw}
+                highlighted={highlighted === yt}
                 save={save}
                 remove={remove}
               />
             ))}
-          <MappingRow save={save} />
-        </>
-      )}
+          </>
+        )}
+      </section>
     </main>
   );
 }

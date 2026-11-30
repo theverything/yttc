@@ -10,6 +10,7 @@
   --primary-dark: #4b48d6;
   --primary-darker: #3634d2;
   --primary-tint: #f1f1fc;
+  --highlight: #fff3b0;
   --success: #32b643;
   --success-dark: #2faa3f;
   --error: #e85600;
@@ -254,6 +255,45 @@ label {
 
 .options h2 {
   font-size: 1.2rem;
+  margin-bottom: 12px;
+}
+
+.options section + section {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--divider);
+}
+
+.options .row-headings {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+/* A just-added mapping flashes, then fades back to normal. */
+.options .row-highlight {
+  border-radius: 0.2rem;
+  animation: highlight-fade 2.5s ease-out;
+}
+
+@keyframes highlight-fade {
+  from {
+    background-color: var(--highlight);
+    box-shadow: 0 0 0 6px var(--highlight);
+  }
+  to {
+    background-color: transparent;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .options .row-highlight {
+    animation: none;
+    background-color: var(--highlight);
+    box-shadow: 0 0 0 6px var(--highlight);
+  }
 }
 
 .options .row {

@@ -1,6 +1,6 @@
 {
   "name": "yttc",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "",
   "keywords": [],
   "license": "ISC",
@@ -16,8 +16,7 @@
   },
   "devDependencies": {
     "@types/chrome": "^0.3.9",
-    "htm": "^3.1.1",
-    "preact": "^10.25.4",
+    "preact": "^11.2.0",
     "typescript": "^7.0.2",
     "vite-plus": "catalog:"
   },

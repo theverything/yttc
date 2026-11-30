@@ -8,42 +8,35 @@ const script = {
   minify: true,
   hash: false,
   dts: false,
-  // tsconfig.json keeps `jsx: preserve` + `jsxImportSource: preact` for JSX
-  // types only. At runtime the options page gets `h` from the window.htmPreact
-  // global (preact.min.js), so compile JSX to classic h() calls instead.
-  tsconfig: false,
-  inputOptions: {
-    transform: {
-      jsx: { runtime: "classic", pragma: "h", pragmaFrag: "Fragment" },
-    },
-  },
-  // manifest.json and the HTML pages reference plain `main.js` files, but
+  // The HTML pages load `main.js` and the popup injects `content.js`, but
   // tsdown always names IIFE output `[name].iife.js`.
   outputOptions: { entryFileNames: "[name].js" },
 } as const;
 
 const staticFiles = [
   {
-    from: ["src/**/*.{html,json,png}", "src/**/*.min.js"],
+    from: "src/**/*.{html,json,png,css}",
     to: "dist",
     flatten: false,
   },
 ];
 
 export default defineConfig({
-  // Each script is loaded by Chrome as a classic script (executeScript or a
-  // plain <script> tag) and has no runtime imports, so each entry is built on
-  // its own as an IIFE (Rolldown can't emit IIFE for several entries at once).
+  // Chrome loads each script as a classic script (executeScript or a plain
+  // <script> tag), so each entry is bundled with its imports into its own IIFE
+  // (Rolldown can't emit IIFE for several entries in one build).
   pack: [
-    { ...script, entry: "src/main.ts", copy: staticFiles },
-    { ...script, entry: "src/popup/main.ts" },
-    { ...script, entry: "src/options/main.tsx" },
+    // `deps.onlyBundle` fails the build if any other package gets bundled:
+    // the content script bundles none, the pages only Preact.
+    { ...script, entry: "src/content.ts", copy: staticFiles, deps: { onlyBundle: [] } },
+    { ...script, entry: "src/popup/main.tsx", deps: { onlyBundle: "preact" } },
+    { ...script, entry: "src/options/main.tsx", deps: { onlyBundle: "preact" } },
   ],
   staged: {
     "*": "vp check --fix",
   },
   fmt: {
-    ignorePatterns: ["src/**/*.min.js", "dist"],
+    ignorePatterns: ["dist"],
   },
   lint: {
     plugins: ["typescript", "unicorn", "oxc"],
@@ -56,7 +49,7 @@ export default defineConfig({
     env: {
       builtin: true,
     },
-    ignorePatterns: ["src/**/*.min.js", "dist"],
+    ignorePatterns: ["dist"],
     options: {
       typeAware: true,
       typeCheck: true,

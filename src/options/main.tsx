@@ -1,173 +1,110 @@
-import type { HTMPreact } from "./htmPreact";
-const {
-  render,
-  useCallback,
-  useState,
-  useEffect,
-  h, // oxlint-disable-line no-unused-vars
-} = window.htmPreact as HTMPreact;
+import { render } from "preact";
+import { useState } from "preact/hooks";
+import { isValidUsername, normalizeUsername } from "../shared/username";
+import { useChannels } from "../ui/useChannels";
 
-interface Channels {
-  [key: string]: string;
-}
+type SaveFn = (yt: string, tw: string, previousYt?: string) => Promise<void>;
 
-interface Settings {
-  channels?: string;
-  autoEnable?: boolean;
-}
-
-function storageGet(key: null) {
-  return new Promise<Settings>((resolve) => chrome.storage.sync.get<Settings>(key, resolve));
-}
-
-function storageSet(obj: Settings) {
-  return new Promise<void>((resolve) => chrome.storage.sync.set(obj, resolve));
-}
-
-function storageRemove(val: string) {
-  return new Promise<void>((resolve) => chrome.storage.sync.remove(val, resolve));
-}
-
-function parseChannels(settings: Settings): Channels {
-  return JSON.parse(settings.channels ?? "{}") as Channels;
-}
-
-function useStorage() {
-  const [storage, update] = useState<Settings>({});
-
-  const updater = useCallback(async () => {
-    const s = await storageGet(null);
-
-    update(s);
-  }, [update]);
-
-  useEffect(() => {
-    void storageGet(null).then((s) => {
-      update(s);
-      chrome.storage.sync.onChanged.addListener(updater);
-    });
-
-    return () => {
-      chrome.storage.sync.onChanged.removeListener(updater);
-    };
-  }, [update]);
-
-  return { storage, update: storageSet, remove: storageRemove };
-}
-
-function Input(props: {
-  yt: string;
-  tw: string;
-  save: (yt: string, tw: string) => void;
-  remove?: (yt: string) => void;
-  resetOnSave: boolean;
+function MappingRow(props: {
+  youtube?: string;
+  twitch?: string;
+  save: SaveFn;
+  remove?: (yt: string) => Promise<void>;
 }) {
-  const [yt, setYT] = useState(props.yt);
-  const [tw, setTW] = useState(props.tw);
+  const { youtube: original, remove } = props;
+  const isNew = original === undefined;
+  const [youtube, setYoutube] = useState(original ?? "");
+  const [twitch, setTwitch] = useState(props.twitch ?? "");
+  const [error, setError] = useState<string | null>(null);
+
+  async function onSave() {
+    const yt = normalizeUsername(youtube.replace(/^@/, ""));
+    const tw = normalizeUsername(twitch);
+    if (!isValidUsername(yt)) {
+      setError("Invalid YouTube handle (3-25 chars, a-z 0-9 _ -)");
+      return;
+    }
+    if (!isValidUsername(tw)) {
+      setError("Invalid Twitch username (3-25 chars, a-z 0-9 _ -)");
+      return;
+    }
+    setError(null);
+    await props.save(yt, tw, original);
+    if (isNew) {
+      setYoutube("");
+      setTwitch("");
+    }
+  }
 
   return (
     <div class="row">
       <input
         type="text"
         class="form-input"
-        value={yt}
-        onInput={(e: InputEvent) => setYT((e.currentTarget as HTMLInputElement).value)}
+        placeholder={isNew ? "youtube handle" : undefined}
+        aria-label="YouTube handle"
+        aria-invalid={error !== null}
+        value={youtube}
+        onInput={(e) => setYoutube(e.currentTarget.value)}
       />
       <input
         type="text"
         class="form-input"
-        value={tw}
-        onInput={(e: InputEvent) => setTW((e.currentTarget as HTMLInputElement).value)}
+        placeholder={isNew ? "twitch username" : undefined}
+        aria-label="Twitch username"
+        aria-invalid={error !== null}
+        value={twitch}
+        onInput={(e) => setTwitch(e.currentTarget.value)}
       />
-      <button
-        type="button"
-        class="btn btn-success"
-        onClick={() => {
-          props.save(yt, tw);
-          if (props.resetOnSave) {
-            setYT("");
-            setTW("");
-          }
-        }}
-      >
-        Save
+      <button type="button" class="btn btn-success" onClick={() => void onSave()}>
+        {isNew ? "Add" : "Save"}
       </button>
-      {props.remove ? (
-        <button
-          type="button"
-          class="btn btn-error"
-          onClick={() => {
-            props.remove?.(yt);
-          }}
-        >
+      {remove && original !== undefined ? (
+        <button type="button" class="btn btn-error" onClick={() => void remove(original)}>
           Remove
         </button>
-      ) : null}
+      ) : (
+        <span />
+      )}
+      {error && (
+        <p class="status status-error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
-function App() {
-  const { storage, update } = useStorage();
-  const updateChannel = useCallback(
-    (yt: string, tw: string) => {
-      const channels = parseChannels(storage);
-
-      channels[yt] = tw;
-
-      void update({
-        ...storage,
-        channels: JSON.stringify(channels),
-      });
-    },
-    [storage, update],
-  );
-  const removeChannel = useCallback(
-    (yt: string) => {
-      const channels = parseChannels(storage);
-
-      delete channels[yt];
-
-      void update({ ...storage, channels: JSON.stringify(channels) });
-    },
-    [storage, update],
-  );
+function Options() {
+  const { channels, save, remove } = useChannels();
 
   return (
-    <div class="container">
+    <main class="options">
       <h1>Channel Map</h1>
       <div class="row">
-        <h2>YouTube Username</h2>
+        <h2>YouTube Handle</h2>
         <h2>Twitch Username</h2>
       </div>
-      {Object.entries(parseChannels(storage)).map(([k, v]) => (
-        <Input
-          key={`${k}:${v}`}
-          yt={k}
-          tw={v}
-          save={updateChannel}
-          remove={removeChannel}
-          resetOnSave={false}
-        />
-      ))}
-      <Input yt={""} tw={""} resetOnSave save={updateChannel} />
-      {/* <div class="row">
-				<label htmlFor="autoEnable">Auto Enable Twitch Chat</label>
-				<input
-					id="autoEnable"
-					type="checkbox"
-					checked={storage.autoEnable}
-					onClick={(e) =>
-						update({ ...storage, autoEnable: e.currentTarget.checked })
-					}
-				/>
-			</div> */}
-    </div>
+      {channels === null ? (
+        <p class="message">Loading...</p>
+      ) : (
+        <>
+          {Object.entries(channels)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([yt, tw]) => (
+              <MappingRow
+                key={`${yt}:${tw}`}
+                youtube={yt}
+                twitch={tw}
+                save={save}
+                remove={remove}
+              />
+            ))}
+          <MappingRow save={save} />
+        </>
+      )}
+    </main>
   );
 }
 
-const root = document.getElementById("root");
-
-if (root) {
-  render(<App />, root);
-}
+render(<Options />, document.getElementById("root")!);

@@ -17,30 +17,45 @@ function sanitize(value: unknown): Channels {
   return channels;
 }
 
-/**
- * Reads the saved mappings. Older versions stored them as a JSON string; that
- * format is converted once and written back as an object.
- */
-export async function getChannels(): Promise<Channels> {
-  const stored = (await chrome.storage.sync.get<{ [KEY]?: unknown }>(KEY))[KEY];
+// Mappings live in local storage: YTTC is used as an unpacked extension, whose
+// ID differs per install folder, so sync storage could not share them anyway.
+// Local storage also has no 8 KB per-item limit.
+function storage(): chrome.storage.StorageArea {
+  return chrome.storage.local;
+}
 
-  if (typeof stored === "string") {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(stored);
-    } catch {
-      parsed = {};
-    }
-    const channels = sanitize(parsed);
-    await chrome.storage.sync.set({ [KEY]: channels });
-    return channels;
+/** Older versions stored mappings in sync storage, at first as a JSON string. */
+function parseLegacy(value: unknown): Channels {
+  if (typeof value !== "string") return sanitize(value);
+  try {
+    return sanitize(JSON.parse(value));
+  } catch {
+    return {};
   }
+}
 
-  return sanitize(stored);
+/**
+ * Moves mappings saved by older versions from sync storage to local storage,
+ * once. Returns them, or null when there was nothing to move.
+ */
+async function migrateFromSync(): Promise<Channels | null> {
+  const legacy = (await chrome.storage.sync.get<{ [KEY]?: unknown }>(KEY))[KEY];
+  if (legacy === undefined) return null;
+  const channels = parseLegacy(legacy);
+  await storage().set({ [KEY]: channels });
+  await chrome.storage.sync.remove(KEY);
+  return channels;
+}
+
+/** Reads the saved mappings, moving them over from older versions' storage if needed. */
+export async function getChannels(): Promise<Channels> {
+  const stored = (await storage().get<{ [KEY]?: unknown }>(KEY))[KEY];
+  if (stored !== undefined) return sanitize(stored);
+  return (await migrateFromSync()) ?? {};
 }
 
 async function setChannels(channels: Channels): Promise<void> {
-  await chrome.storage.sync.set({ [KEY]: channels });
+  await storage().set({ [KEY]: channels });
 }
 
 /**
@@ -69,8 +84,8 @@ export async function removeChannel(yt: string): Promise<void> {
 export function onChannelsChanged(callback: (channels: Channels) => void): () => void {
   const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
     const change = changes[KEY];
-    if (change && typeof change.newValue !== "string") callback(sanitize(change.newValue));
+    if (change) callback(sanitize(change.newValue));
   };
-  chrome.storage.sync.onChanged.addListener(listener);
-  return () => chrome.storage.sync.onChanged.removeListener(listener);
+  storage().onChanged.addListener(listener);
+  return () => storage().onChanged.removeListener(listener);
 }

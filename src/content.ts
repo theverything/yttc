@@ -1,16 +1,21 @@
 // Injected into a YouTube page by the popup's "Save & apply" button. Replaces
 // the live chat with the mapped Twitch channel's chat, and keeps doing so as
-// you navigate between videos in the same tab (until the page reloads).
+// you navigate between videos in the same tab (until the page reloads). A bar
+// above the chat switches back to YouTube chat; that choice also lasts for the
+// rest of the tab session.
 import { getChannels } from "./shared/channels";
 import { CHAT_FRAME_SELECTORS, readYouTubeHandle, resolveYouTubeHandle } from "./shared/youtube";
-import { mountTwitchChat, unmountTwitchChat, waitForElement } from "./youtube-chat";
+import { type ChatView, mountChat, unmountTwitchChat, waitForElement } from "./youtube-chat";
 
 declare global {
-  // Set once per page (isolated world) so repeat injections don't add listeners.
-  var __yttcInstalled: boolean | undefined;
+  // Every injection runs a fresh copy of this script in the same isolated
+  // world. The first copy registers itself here and owns all state; later
+  // copies only ask it to show Twitch chat again.
+  var __yttc: { showTwitch: () => void } | undefined;
 }
 
 let currentRun = 0;
+let preferredView: ChatView = "twitch";
 
 async function apply(): Promise<void> {
   const run = ++currentRun;
@@ -32,16 +37,26 @@ async function apply(): Promise<void> {
     return;
   }
 
-  mountTwitchChat(chatFrame, twitchUsername);
+  const show = (view: ChatView) => {
+    preferredView = view;
+    mountChat(chatFrame, twitchUsername, view, show);
+  };
+  show(preferredView);
 }
 
-if (!globalThis.__yttcInstalled) {
-  globalThis.__yttcInstalled = true;
+if (globalThis.__yttc) {
+  globalThis.__yttc.showTwitch();
+} else {
+  // "Save & apply" means "show Twitch chat", even after switching to YouTube chat.
+  const showTwitch = () => {
+    preferredView = "twitch";
+    void apply();
+  };
+  globalThis.__yttc = { showTwitch };
   // YouTube navigates between videos without reloading the page.
   document.addEventListener("yt-navigate-finish", () => {
     unmountTwitchChat();
     void apply();
   });
+  showTwitch();
 }
-
-void apply();

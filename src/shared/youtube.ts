@@ -3,6 +3,16 @@
 
 import { isValidUsername, normalizeUsername } from "./username";
 
+/**
+ * YouTube marks its dark theme with a `dark` attribute on `<html>`. This
+ * follows YouTube's own Appearance setting, which can differ from the OS theme.
+ */
+export const DARK_THEME_ATTR = "dark";
+
+export function isYouTubeDarkTheme(): boolean {
+  return document.documentElement.hasAttribute(DARK_THEME_ATTR);
+}
+
 /** YouTube's live chat panel, most specific first. */
 export const CHAT_FRAME_SELECTORS = [
   "ytd-watch-flexy ytd-live-chat-frame#chat",

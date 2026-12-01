@@ -1,6 +1,11 @@
 import { render } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { Channels } from "../shared/channels";
+import {
+  type Channels,
+  importChannels,
+  parseChannelsFile,
+  serializeChannels,
+} from "../shared/channels";
 import { isValidUsername, normalizeUsername } from "../shared/username";
 import { useChannels } from "../ui/useChannels";
 
@@ -160,6 +165,88 @@ function MappingRow(props: {
   );
 }
 
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+/** Downloads `text` as a file from the extension page. */
+function downloadFile(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url));
+}
+
+/** Export all mappings to a JSON file, or merge mappings in from one. */
+function BackupSection(props: { channels: Channels }) {
+  const [status, setStatus] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const count = Object.keys(props.channels).length;
+
+  function onExport() {
+    const now = new Date();
+    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map((part) => String(part).padStart(2, "0"))
+      .join("-"); // local date, unlike toISOString()
+    downloadFile(`yttc-mappings-${date}.json`, serializeChannels(props.channels));
+    setStatus({ kind: "success", text: `Exported ${plural(count, "mapping")}.` });
+  }
+
+  async function onImport(file: File) {
+    try {
+      const { channels, skipped } = parseChannelsFile(await file.text());
+      const { added, updated, unchanged } = await importChannels(channels);
+      const parts = [`${added} added`, `${updated} updated`];
+      if (unchanged) parts.push(`${unchanged} already saved`);
+      let text = `Imported ${plural(added + updated + unchanged, "mapping")}: ${parts.join(", ")}.`;
+      if (skipped)
+        text += ` Skipped ${skipped === 1 ? "1 invalid entry" : `${skipped} invalid entries`}.`;
+      setStatus({ kind: "success", text });
+    } catch (error) {
+      setStatus({ kind: "error", text: error instanceof Error ? error.message : String(error) });
+    }
+  }
+
+  return (
+    <section>
+      <h2>Backup</h2>
+      <p class="message">
+        Export your mappings to a file, or import a file to add its mappings. Importing never
+        removes saved mappings; a handle that is already saved takes the imported Twitch name.
+      </p>
+      <div class="backup-actions">
+        <button type="button" class="btn" disabled={count === 0} onClick={onExport}>
+          Export
+        </button>
+        <button type="button" class="btn" onClick={() => fileInput.current?.click()}>
+          Import
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0];
+            e.currentTarget.value = ""; // allow picking the same file again
+            if (file) void onImport(file);
+          }}
+        />
+      </div>
+      {status && (
+        <p
+          class={`status status-${status.kind}`}
+          role={status.kind === "error" ? "alert" : "status"}
+        >
+          {status.text}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function ColumnHeadings() {
   return (
     <div class="row row-headings">
@@ -221,6 +308,8 @@ function Options() {
           </>
         )}
       </section>
+
+      {channels !== null && <BackupSection channels={channels} />}
     </main>
   );
 }

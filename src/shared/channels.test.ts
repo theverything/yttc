@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { getChannels, onChannelsChanged, removeChannel, saveChannel } from "./channels";
+import {
+  getChannels,
+  importChannels,
+  onChannelsChanged,
+  parseChannelsFile,
+  removeChannel,
+  saveChannel,
+  serializeChannels,
+} from "./channels";
 
 type Listener = (changes: Record<string, chrome.storage.StorageChange>) => void;
 
@@ -171,5 +179,74 @@ describe("onChannelsChanged", () => {
     onChannelsChanged(callback);
     await sync.set({ channels: { someyt: "sometw" } });
     expect(callback).not.toHaveBeenCalled();
+  });
+});
+
+describe("serializeChannels / parseChannelsFile", () => {
+  it("round-trips mappings", () => {
+    const channels = { zeta: "zetatw", alpha: "alphatw" };
+    expect(parseChannelsFile(serializeChannels(channels))).toEqual({ channels, skipped: 0 });
+  });
+
+  it("writes a sorted, self-describing file", () => {
+    const data = JSON.parse(serializeChannels({ zeta: "zetatw", alpha: "alphatw" }));
+    expect(data.format).toBe("yttc-channels");
+    expect(data.version).toBe(1);
+    expect(Number.isNaN(Date.parse(data.exportedAt))).toBe(false);
+    expect(Object.keys(data.channels)).toEqual(["alpha", "zeta"]);
+  });
+
+  it("accepts a plain mapping object", () => {
+    expect(parseChannelsFile('{"someyt":"sometw"}')).toEqual({
+      channels: { someyt: "sometw" },
+      skipped: 0,
+    });
+  });
+
+  it("normalizes names and skips invalid entries", () => {
+    const text = JSON.stringify({
+      format: "yttc-channels",
+      channels: { "@SomeYT": " SomeTW ", "bad name": "sometw", ok_yt: 42, x: "sometw" },
+    });
+    expect(parseChannelsFile(text)).toEqual({ channels: { someyt: "sometw" }, skipped: 3 });
+  });
+
+  it.each([
+    ["not json", "{nope", "This file isn't valid JSON."],
+    ["an array", "[1, 2]", "This file doesn't contain YTTC mappings."],
+    ["a string", '"hello"', "This file doesn't contain YTTC mappings."],
+    [
+      "a bad channels field",
+      '{"format":"yttc-channels","channels":[]}',
+      "This file doesn't contain YTTC mappings.",
+    ],
+  ])("rejects %s", (_name, text, message) => {
+    expect(() => parseChannelsFile(text)).toThrow(message);
+  });
+});
+
+describe("importChannels", () => {
+  it("merges and reports what changed", async () => {
+    useStorage({ local: { channels: { keepyt: "keeptw", sameyt: "sametw", oldyt: "oldtw" } } });
+    const summary = await importChannels({ sameyt: "sametw", oldyt: "newtw", addedyt: "addedtw" });
+
+    expect(summary).toEqual({ added: 1, updated: 1, unchanged: 1 });
+    expect(local.data.channels).toEqual({
+      keepyt: "keeptw",
+      sameyt: "sametw",
+      oldyt: "newtw",
+      addedyt: "addedtw",
+    });
+    expect(local.set).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not write when nothing changes", async () => {
+    useStorage({ local: { channels: { someyt: "sometw" } } });
+    expect(await importChannels({ someyt: "sometw" })).toEqual({
+      added: 0,
+      updated: 0,
+      unchanged: 1,
+    });
+    expect(local.set).not.toHaveBeenCalled();
   });
 });

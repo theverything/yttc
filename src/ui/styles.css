@@ -276,6 +276,16 @@ label {
   margin-bottom: 4px;
 }
 
+.options .backup-actions {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0 8px;
+}
+
+.options .backup-actions .btn {
+  min-width: 5rem;
+}
+
 /* A just-added mapping flashes, then fades back to normal. */
 .options .row-highlight {
   border-radius: 0.2rem;

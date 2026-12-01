@@ -2,7 +2,7 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { getChannels, saveChannel } from "../shared/channels";
 import { isValidUsername, normalizeUsername } from "../shared/username";
-import { readYouTubeHandle } from "../shared/youtube";
+import { readYouTubeHandle, resolveYouTubeHandle } from "../shared/youtube";
 
 type Status = { kind: "success" | "error"; text: string } | null;
 
@@ -15,15 +15,18 @@ async function loadPageState(): Promise<PageState> {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id || !tab.url?.startsWith("https://www.youtube.com/")) return { kind: "not-youtube" };
 
-  let youtubeHandle: string | null = null;
-  try {
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: readYouTubeHandle,
-    });
-    youtubeHandle = result?.result ?? null;
-  } catch (error) {
-    console.error("Could not read YouTube channel from page:", error);
+  // From the URL or YouTube's oEmbed endpoint first; read the page only as a fallback.
+  let youtubeHandle = await resolveYouTubeHandle(tab.url);
+  if (!youtubeHandle) {
+    try {
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        func: readYouTubeHandle,
+      });
+      youtubeHandle = result?.result ?? null;
+    } catch (error) {
+      console.error("Could not read YouTube channel from page:", error);
+    }
   }
   if (!youtubeHandle) return { kind: "not-youtube" };
 
